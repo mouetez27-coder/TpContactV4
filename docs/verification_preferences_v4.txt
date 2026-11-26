@@ -1,0 +1,12 @@
+﻿Vérification réelle des SharedPreferences (émulateur Medium_Phone, API 37)
+========================================================================
+
+Fichier : /data/data/com.example.tpcontacts/shared_prefs/com.example.tpcontacts_preferences.xml
+
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="couleur_preferee">#1565C0</string>
+    <boolean name="appel_depuis_liste" value="false" />
+    <string name="taille_police">20</string>
+</map>
+

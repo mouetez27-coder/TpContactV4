@@ -48,4 +48,30 @@
     <string name="carte_position">Position enregistrée : %1$.4f, %2$.4f</string>
     <string name="carte_absente">Aucune coordonnée GPS valide n\'est enregistrée pour ce contact. Ajoutez une latitude et une longitude dans sa fiche pour l\'afficher sur la carte.</string>
     <string name="carte_indisponible">Carte indisponible : aucune clé API Google Maps n\'est configurée. Renseignez MAPS_API_KEY dans local.properties puis reconstruisez l\'application.</string>
+
+    <!-- V4 : base SQLite et CRUD -->
+    <string name="nouveau_contact">Nouveau contact</string>
+    <string name="modifier_contact">Modifier le contact</string>
+    <string name="supprimer">Supprimer</string>
+    <string name="titre_suppression">Supprimer ce contact ?</string>
+    <string name="message_suppression">Cette action est définitive. Le contact sera retiré de la base de données.</string>
+    <string name="contact_supprime">Contact supprimé</string>
+    <string name="insertion_echec">Impossible d\'enregistrer le contact</string>
+    <string name="numero_indisponible">Aucun numéro de téléphone</string>
+
+    <!-- V4 : préférences -->
+    <string name="parametres">Paramètres</string>
+    <string name="categorie_affichage">Affichage</string>
+    <string name="categorie_liste">Liste des contacts</string>
+    <string name="taille_police">Taille de police</string>
+    <string name="couleur_preferee">Couleur du texte</string>
+    <string name="appel_depuis_liste_pref">Appel depuis la liste</string>
+    <string name="taille_petite">Petite</string>
+    <string name="taille_moyenne">Moyenne</string>
+    <string name="taille_grande">Grande</string>
+    <string name="couleur_noir">Noir</string>
+    <string name="couleur_bleu">Bleu</string>
+    <string name="couleur_vert">Vert</string>
+    <string name="couleur_rouge">Rouge</string>
+    <string name="couleur_violet">Violet</string>
 </resources>

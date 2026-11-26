@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Compte rendu — TP Android Contacts V4</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1c2430; }
+  h1 { font-size: 22pt; margin: 0 0 4pt; color: #10355e; }
+  h2 { font-size: 14pt; color: #10355e; border-bottom: 2px solid #d6e3f0; padding-bottom: 4pt; margin-top: 22pt; }
+  h3 { font-size: 11.5pt; color: #1b4f83; margin-top: 14pt; }
+  p, li, td, th { font-size: 10pt; }
+  table { border-collapse: collapse; width: 100%; margin: 8pt 0 12pt; }
+  th, td { border: 1px solid #c8d4e0; padding: 5pt 7pt; vertical-align: top; text-align: left; }
+  th { background: #eaf1f8; }
+  code, pre { font-family: Consolas, monospace; font-size: 8.5pt; }
+  code { background: #f2f5f8; padding: 1pt 3pt; }
+  pre { background: #f5f7fa; border: 1px solid #d6dee6; padding: 8pt 10pt; white-space: pre-wrap; margin: 8pt 0 12pt; }
+  .cover { text-align: center; padding: 38pt 0 24pt; }
+  .cover .sub { font-size: 13pt; color: #456; letter-spacing: .5pt; }
+  .cover .meta { margin-top: 26pt; font-size: 10.5pt; }
+  .cover .meta div { margin: 5pt 0; }
+  .todo { border: 2px dashed #c98200; background: #fff8e8; padding: 10pt 14pt; margin: 16pt 0; }
+  .todo b { color: #9a5d00; }
+  .diagram { display: flex; justify-content: center; align-items: center; gap: 8pt; margin: 14pt 0; flex-wrap: wrap; }
+  .box { border: 1px solid #7c9dc0; background: #f2f7fc; border-radius: 5pt; padding: 8pt 10pt; text-align: center; min-width: 118pt; }
+  .box b { display: block; color: #10355e; }
+  .arrow { color: #456; font-weight: bold; }
+  .note { background: #eef6ef; border-left: 4px solid #4a8f57; padding: 7pt 10pt; margin: 10pt 0; }
+  .warn { background: #fff6e6; border-left: 4px solid #d18b00; padding: 7pt 10pt; margin: 10pt 0; }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+  figure { margin: 0; border: 1px solid #d6dee6; padding: 5pt; break-inside: avoid; }
+  figure img { width: 100%; max-height: 92mm; object-fit: contain; display: block; }
+  figcaption { font-size: 8.5pt; color: #456; margin-top: 4pt; }
+  .small { font-size: 9pt; color: #667; }
+  .pagebreak { break-before: page; }
+  ul { margin: 6pt 0 10pt; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="sub">TP ANDROID — DÉVELOPPEMENT MOBILE — KOTLIN</div>
+  <h1>Gestion des contacts — Version 4</h1>
+  <p><strong>COMPTE RENDU</strong><br>SQLite natif • Préférences utilisateur • Fragments • Google Maps</p>
+  <div class="meta">
+    <div>Étudiant : <strong>[NOM Prénom]</strong></div>
+    <div>Date : <strong>[date du rendu]</strong></div>
+    <div>Dépôt GitHub : <strong>[URL du dépôt]</strong></div>
+    <div>Groupe / promotion : <strong>[à compléter]</strong></div>
+  </div>
+</div>
+
+<div class="todo">
+  <b>À compléter avant le rendu :</b> les champs entre crochets et l’URL GitHub. La clé Google Maps reste dans
+  <code>local.properties</code> (fichier ignoré) et ne doit jamais être jointe au dépôt.
+</div>
+
+<h2>1. Contexte et objectifs</h2>
+<p>
+  La version 4 fait évoluer l’application réalisée en V3. Dans la V3, les contacts étaient conservés dans une
+  collection en mémoire : toute modification disparaissait à la fermeture de l’application. La V4 rend les
+  données permanentes grâce à une base <strong>SQLite locale</strong> et ajoute un écran de
+  <strong>préférences utilisateur</strong> qui personnalise immédiatement l’affichage et le comportement de la liste.
+</p>
+<p>
+  Les compétences travaillées sont : conception d’un schéma, cycle de vie d’un <code>SQLiteOpenHelper</code>,
+  opérations CRUD avec requêtes paramétrées, lecture d’un <code>Cursor</code>, accès hors du thread principal avec
+  coroutines, AndroidX Preference / SharedPreferences, application dynamique des réglages, tests et documentation.
+  Toutes les fonctionnalités de la V3 sont conservées : fragments dynamiques, RecyclerView filtrable, Bundle par
+  identifiant, actions Appeler / E-mail / Galerie / Caméra et Google Maps.
+</p>
+
+<h2>2. Architecture générale</h2>
+<p>
+  <code>MainActivity</code> reste l’unique activité. Sa mise en page contient une <code>Toolbar</code> et un
+  <code>FragmentContainerView</code>. La liste est ajoutée uniquement lors d’une création réelle
+  (<code>savedInstanceState == null</code>) ; le <code>FragmentManager</code> restaure la pile après rotation.
+  Les écrans Détail, Carte et Paramètres sont ouverts avec <code>replace()</code> +
+  <code>addToBackStack()</code>.
+</p>
+
+<div class="diagram">
+  <div class="box"><b>MainActivity</b>Toolbar + FragmentContainerView</div>
+  <div class="arrow">→</div>
+  <div class="box"><b>ListeContactsFragment</b>Filtre, FAB +, Appeler</div>
+  <div class="arrow">→</div>
+  <div class="box"><b>DetailContactFragment</b>CRUD, photo, actions</div>
+  <div class="arrow">→</div>
+  <div class="box"><b>CarteContactFragment / ParametresFragment</b></div>
+</div>
+
+<table>
+  <tr><th>Composant</th><th>Responsabilité</th></tr>
+  <tr><td><code>model/Contact.kt</code></td><td>Données immuables ; <code>id: Long = 0</code> en création, <code>photoUri</code>, <code>email</code> et GPS nullable.</td></tr>
+  <tr><td><code>data/ContactContract.kt</code></td><td>Constantes de la table et des huit colonnes : aucun nom écrit en dur ailleurs.</td></tr>
+  <tr><td><code>data/ContactDbHelper.kt</code></td><td>Singleton <code>SQLiteOpenHelper</code> construit avec <code>applicationContext</code> ; <code>onCreate</code>/<code>onUpgrade</code>.</td></tr>
+  <tr><td><code>data/ContactDao.kt</code></td><td>Seul endroit contenant le SQL : <code>insert</code>, <code>update</code>, <code>delete</code>, <code>getAll</code>, <code>getById</code>, <code>search</code>.</td></tr>
+  <tr><td><code>ui/ContactViewModel.kt</code></td><td>ViewModel partagé par <code>activityViewModels()</code> : <code>LiveData</code> et appels DAO sur <code>Dispatchers.IO</code>.</td></tr>
+  <tr><td><code>util/PreferencesManager.kt</code></td><td>Lecture centralisée et conversion des préférences en <code>ListPrefs</code> (sp, Int, Boolean).</td></tr>
+  <tr><td><code>util/PhotoStore.kt</code></td><td>Copie des images dans <code>filesDir/photos</code> et relecture avec <code>inSampleSize</code>.</td></tr>
+  <tr><td><code>ui/settings/ParametresFragment.kt</code></td><td>Écran AndroidX Preference décrit dans <code>res/xml/preferences.xml</code>.</td></tr>
+</table>
+
+<h2>3. Schéma de la base et types SQLite</h2>
+<pre>CREATE TABLE contacts (
+    _id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom        TEXT NOT NULL,
+    prenom     TEXT NOT NULL,
+    telephone  TEXT NOT NULL,
+    email      TEXT,
+    photo_uri  TEXT,
+    latitude   REAL,
+    longitude  REAL
+);</pre>
+<table>
+  <tr><th>Colonne</th><th>Type / contrainte</th><th>Justification</th></tr>
+  <tr><td><code>_id</code></td><td><code>INTEGER PRIMARY KEY AUTOINCREMENT</code></td><td>Identifiant stable et unique ; jamais la position dans la liste.</td></tr>
+  <tr><td><code>nom</code>, <code>prenom</code>, <code>telephone</code></td><td><code>TEXT NOT NULL</code></td><td>Champs obligatoires validés dans le formulaire avant écriture.</td></tr>
+  <tr><td><code>telephone</code></td><td><code>TEXT</code> et non <code>INTEGER</code></td><td>Les numéros peuvent commencer par <code>0</code> ou <code>+216</code> et contenir des espaces.</td></tr>
+  <tr><td><code>email</code>, <code>photo_uri</code></td><td><code>TEXT</code> nullable</td><td>Champs facultatifs ; <code>NULL</code> lorsqu’ils ne sont pas renseignés.</td></tr>
+  <tr><td><code>latitude</code>, <code>longitude</code></td><td><code>REAL</code> nullable</td><td>Une position absente est représentée par <code>NULL</code> dans les deux colonnes ; sinon <code>Double?</code>.</td></tr>
+</table>
+<p>
+  Cinq contacts de démonstration sont insérés dans <code>onCreate()</code> via des <code>ContentValues</code> :
+  Dupont, Martin, Bernard (sans GPS), O’Neil et L’Ariana (sans GPS). Comme <code>onCreate()</code> n’est appelé
+  que si le fichier <code>contacts.db</code> n’existe pas, un second lancement n’insère aucun doublon.
+  <code>onUpgrade()</code> supprime et recrée la table ; la version 1 n’ayant pas de données utilisateur à
+  migrer, cette stratégie est acceptable et documentée.
+</p>
+
+<h2>4. Helper, DAO et requêtes paramétrées</h2>
+<p>
+  <code>ContactDbHelper</code> est un <code>object</code> avec une instance volatile protégée par
+  <code>synchronized</code>. Un helper unique évite les ouvertures concurrentes du même fichier et le
+  <code>applicationContext</code> évite de conserver une référence sur une Activity (fuite mémoire).
+</p>
+<p>
+  <code>ContactDao</code> est la seule classe à contenir du SQL. Toutes les valeurs variables sont passées avec
+  des marqueurs <code>?</code> et un tableau <code>selectionArgs</code> : aucune concaténation de saisie
+  utilisateur. Les <code>Cursor</code> sont fermés automatiquement par <code>use { }</code> et les colonnes lues
+  avec <code>getColumnIndexOrThrow()</code>.
+</p>
+<pre>fun getById(id: Long): Contact? =
+    query("$COLUMN_ID = ?", arrayOf(id.toString())).firstOrNull()
+
+private fun query(selection: String?, args: Array<String>?): List&lt;Contact&gt; {
+    val cursor = helper.readableDatabase.query(
+        TABLE_NAME, columns, selection, args, null, null, orderBy
+    )
+    return cursor.use { c -&gt;
+        val result = mutableListOf&lt;Contact&gt;()
+        while (c.moveToNext()) result.add(c.toContact())
+        result
+    }
+}</pre>
+<p>
+  Le tri est <code>$COLUMN_NOM COLLATE NOCASE ASC, $COLUMN_PRENOM COLLATE NOCASE ASC</code>.
+  <code>insert()</code> renvoie le nouvel <code>_id</code> (ou -1 en cas d’échec), <code>update()</code> et
+  <code>delete()</code> renvoient le nombre de lignes affectées ; le ViewModel exploite ces valeurs pour
+  signaler un échec et rafraîchir la liste.
+</p>
+
+<h2>5. Stratégie de threads et ViewModel partagé</h2>
+<p>
+  SQLite est synchron : un accès sur le thread principal peut provoquer un blocage et une erreur
+  « Skipped frames ». Tous les appels au DAO sont donc lancés depuis <code>viewModelScope</code> sur
+  <code>Dispatchers.IO</code> :
+</p>
+<pre>fun refresh() {
+    viewModelScope.launch(Dispatchers.IO) {
+        _contacts.postValue(dao.getAll())
+    }
+}
+
+fun save(contact: Contact, onResult: (Long) -&gt; Unit) {
+    viewModelScope.launch(Dispatchers.IO) {
+        val savedId = if (contact.isNew) dao.insert(contact)
+                      else if (dao.update(contact) &gt; 0) contact.id else -1L
+        _contacts.postValue(dao.getAll())
+        withContext(Dispatchers.Main) { onResult(savedId) }
+    }
+}</pre>
+<p>
+  <code>postValue()</code> publie le résultat sur le thread principal ; le callback destiné à l’interface est
+  transféré avec <code>withContext(Dispatchers.Main)</code>. Le <code>viewModelScope</code> est automatiquement
+  annulé lorsque l’activité est détruite, ce qui évite les callbacks sur une vue morte. Le ViewModel est partagé
+  par <code>activityViewModels()</code> : liste, détail et carte observent la même source de données.
+</p>
+
+<h2>6. CRUD et parcours utilisateur</h2>
+<table>
+  <tr><th>Opération</th><th>Interface</th><th>Effet en base</th></tr>
+  <tr><td>Create</td><td>FAB « + » dans la liste → fiche vide → <code>Enregistrer</code></td><td><code>insert()</code> avec <code>id = 0</code> ; nouvel <code>_id</code> renvoyé.</td></tr>
+  <tr><td>Read</td><td>Liste au retour (<code>onResume()</code>) et fiche à chaque affichage</td><td><code>getAll()</code> / <code>getById(id)</code>.</td></tr>
+  <tr><td>Update</td><td>Fiche existante → modification → <code>Enregistrer</code></td><td><code>update()</code> avec <code>_id = ?</code>, y compris photo et coordonnées.</td></tr>
+  <tr><td>Delete</td><td>Fiche existante → <code>Supprimer</code> → <code>AlertDialog</code> de confirmation</td><td><code>delete(id)</code> puis retour à la liste actualisée.</td></tr>
+</table>
+<p>
+  Les champs nom, prénom et téléphone sont obligatoires ; les coordonnées sont validées par
+  <code>CoordinateValidator</code> (numérique, bornes -90/90 et -180/180, paire complète ou vide). Aucune
+  écriture n’est effectuée si la validation échoue. Le bouton Supprimer est masqué en mode création. Les données
+  restent identiques après fermeture complète (glisser hors des applications récentes) et relance.
+</p>
+
+<h2>7. Choix du filtrage : SQL ou mémoire ?</h2>
+<p>
+  L’énoncé autorise les deux approches. <code>ContactDao.search()</code> est implémenté en SQL paramétré
+  (<code>LIKE</code> sur nom, prénom et téléphone avec <code>COLLATE NOCASE</code>) pour répondre à la compétence
+  visée. L’interface conserve toutefois le <code>ContactFilter</code> de la V3, appliqué en mémoire sur la liste
+  déjà chargée.
+</p>
+<div class="note">
+  <strong>Justification :</strong> la base ne change qu’après une opération CRUD et le ViewNotifier ne publie alors
+  qu’une seule liste. Filtrer cette liste en mémoire évite une requête disque à chaque frappe, garde l’interface
+  réactive, préserve le comportement V3 (espaces ignorés dans le téléphone) et rend le filtre testable par des
+  tests JVM sans émulateur. Le SQL paramétré de <code>search()</code> reste disponible et vérifie le même besoin
+  côté données.
+</div>
+
+<h2>8. Gestion des photos</h2>
+<p>
+  Une URI de galerie est valable pour la session en cours et peut devenir illisible après redémarrage.
+  <code>PhotoStore.saveFromGallery()</code> copie donc le flux de l’URI dans un fichier temporaire de
+  <code>filesDir/photos</code> ; <code>saveBitmap()</code> fait de même pour l’aperçu renvoyé par la caméra.
+  Le <strong>chemin absolu</strong> de cette copie est enregistré dans <code>photo_uri</code>. À la relecture,
+  <code>BitmapFactory</code> décode d’abord les seules dimensions (<code>inJustDecodeBounds</code>) puis applique
+  un <code>inSampleSize</code> afin de limiter la mémoire. Les annulations (galerie, caméra, permission refusée)
+  sont gérées sans plantage.
+</p>
+
+<h2>9. Préférences utilisateur</h2>
+<p>
+  <code>ParametresFragment</code> hérite de <code>PreferenceFragmentCompat</code> et gonfle
+  <code>res/xml/preferences.xml</code>. Les libellés et valeurs sont définis dans <code>arrays.xml</code>. Les
+  trois réglages utilisent <code>useSimpleSummaryProvider="true"</code> : le résumé affiche toujours la valeur
+  courante.
+</p>
+<table>
+  <tr><th>Clé</th><th>Composant</th><th>Valeurs</th><th>Défaut</th><th>Effet</th></tr>
+  <tr><td><code>taille_police</code></td><td><code>ListPreference</code></td><td>14 / 16 / 20 sp</td><td>16</td><td>Taille du nom, du prénom et du téléphone dans la liste et le détail.</td></tr>
+  <tr><td><code>couleur_preferee</code></td><td><code>ListPreference</code></td><td>#000000, #1565C0, #2E7D32, #C62828, #6A1B9A</td><td>#000000</td><td>Couleur du nom et du prénom dans la liste et le détail.</td></tr>
+  <tr><td><code>appel_depuis_liste</code></td><td><code>SwitchPreferenceCompat</code></td><td>booléen</td><td>false</td><td>Bouton Appeler <code>VISIBLE</code> ou <code>GONE</code> sur chaque ligne.</td></tr>
+</table>
+<p>
+  Les réglages sont stockés dans les <code>SharedPreferences</code> par la bibliothèque AndroidX Preference, et
+  non dans SQLite : ce sont des clé/valeur simples, sans relation ni volume de données. La lecture est
+  centralisée dans <code>PreferencesManager.current()</code> qui renvoie un <code>ListPrefs</code> déjà converti
+  (float sp, <code>Int</code> couleur, booléen). Au retour de l’écran Paramètres,
+  <code>ListeContactsFragment.onResume()</code> relit les préférences et appelle
+  <code>adapter.updatePreferences()</code> ; <code>notifyItemRangeChanged()</code> redessine les lignes
+  immédiatement, sans redémarrage. Le détail fait de même dans son <code>onResume()</code>.
+</p>
+<p>
+  Le bouton d’appel de la liste utilise <code>Intent.ACTION_DIAL</code> : aucune permission
+  <code>CALL_PHONE</code> n’est nécessaire, l’utilisateur garde la main avant l’appel. Son clic est géré par le
+  bouton lui-même et n’est pas propagé à <code>itemView</code> : la fiche détaillée ne s’ouvre pas. Un numéro vide
+  et l’absence d’application téléphone sont traités par un message.
+</p>
+
+<h2>10. Google Maps</h2>
+<p>
+  <code>CarteContactFragment</code> reçoit un <code>Long</code> dans un Bundle, charge le contact via le
+  ViewModel partagé (donc via le DAO sur <code>Dispatchers.IO</code>), centre la caméra avec un zoom 14 et ajoute
+  un marqueur avec le nom complet et le téléphone. <code>map.clear()</code> évite les marqueurs dupliqués après
+  rotation. Sans coordonnées valides, un message explicite remplace la carte. La clé API est lue depuis
+  <code>local.properties</code> (ignoré par Git) et injectée dans le manifest ; sans clé, un message d’aide est
+  affiché avec les coordonnées.
+</p>
+
+<h2 class="pagebreak">11. Tests réalisés</h2>
+<h3>Tests automatisés</h3>
+<p>
+  <code>gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug</code> : build réussi,
+  <strong>26 tests unitaires réussis</strong> (8 filtrage dont une recherche avec apostrophe, 5 modèle dont
+  <code>isNew</code>, 12 validation de coordonnées, 1 test initial), lint sans erreur. Les avertissements
+  signalés concernent des ressources V3 non utilisées, des conseils de KTX et de mise à jour de dépendances.
+</p>
+<h3>Tests manuels sur émulateur (Medium_Phone, API 37)</h3>
+<table>
+  <tr><th>Scénario</th><th>Résultat observé</th><th>Capture</th></tr>
+  <tr><td>Premier lancement</td><td>5 contacts démo, tri Bernard / Dupont / L’Ariana / Martin / O’Neil.</td><td>10</td></tr>
+  <tr><td>Relance sans effacer les données</td><td>Toujours 5 lignes, aucun doublon ; <code>count(*) = 5</code>.</td><td>11</td></tr>
+  <tr><td>Filtre « O'Neil »</td><td>Une seule ligne, aucune erreur SQL.</td><td>12</td></tr>
+  <tr><td>Enregistrement avec champs vides</td><td>Messages d’erreur, rien écrit en base.</td><td>13</td></tr>
+  <tr><td>Création d’un contact complet</td><td>Nouvelle ligne <code>_id = 6</code> avec GPS et e-mail.</td><td>14</td></tr>
+  <tr><td>Modification du téléphone</td><td>Ligne mise à jour ; arrêt forcé puis relance : valeur conservée.</td><td>15, 16</td></tr>
+  <tr><td>Suppression avec confirmation</td><td><code>AlertDialog</code>, retour liste, <code>count(*) = 5</code>.</td><td>17, 18</td></tr>
+  <tr><td>Paramètres : défauts puis Grande / Bleu / appel activé</td><td>Résumés mis à jour, SharedPreferences écrits, 5 boutons Appeler affichés.</td><td>19, 20, 21</td></tr>
+  <tr><td>Appel depuis la liste</td><td>Composeur ouvert avec <code>0655667788</code>, fiche non ouverte.</td><td>22</td></tr>
+  <tr><td>Désactivation de l’appel puis relance</td><td>0 bouton Appeler ; taille/couleur conservées.</td><td>23</td></tr>
+  <tr><td>Rotation (paramètres et détail en saisie)</td><td>Écran conservé, valeur saisie conservée, pas de doublon de fragment.</td><td>24, 25</td></tr>
+  <tr><td>Coordonnées 91 / 200</td><td>Blocage de l’enregistrement, base inchangée.</td><td>26</td></tr>
+  <tr><td>Carte sans GPS puis avec GPS sans clé</td><td>Messages explicites dans les deux cas.</td><td>27, 28</td></tr>
+  <tr><td>Photo par caméra puis arrêt forcé</td><td>JPEG dans <code>filesDir/photos</code>, chemin conservé dans <code>photo_uri</code>.</td><td>29, 30</td></tr>
+</table>
+<p class="small">
+  Les vérifications directes de <code>contacts.db</code> et des <code>SharedPreferences</code> sont reproduites dans
+  <code>verification_base_v4.txt</code> et <code>verification_preferences_v4.txt</code>. Le Database Inspector
+  d’Android Studio n’étant pas scriptable dans cet environnement, ces relevés SQLite tiennent lieu de capture de
+  table.
+</p>
+
+<h2>12. Difficultés rencontrées et solutions</h2>
+<ul>
+  <li><strong>Race au retour caméra :</strong> un premier contrôle de la base a été effectué avant la livraison du
+      résultat <code>TakePicturePreview</code> ; la vérification a été refaite après retour effectif et le chemin
+      est bien présent. Le code n’enregistre qu’après le callback, donc aucune écriture ne part avec un chemin vide.</li>
+  <li><strong>Identifiants V3 en <code>String</code> :</strong> tous les passages de Bundle, tests et adapter ont été
+      convertis en <code>Long</code> pour correspondre à <code>_id</code> ; le <code>DiffUtil</code> utilise
+      <code>getItemId()</code> sur cet identifiant stable.</li>
+  <li><strong>Thème et PreferenceFragmentCompat :</strong> le style <code>preferenceTheme</code> doit être déclaré
+      dans le thème, sinon l’écran Paramètres lève une exception à l’ouverture.</li>
+  <li><strong>Clé API absente :</strong> la carte avec marqueur n’a pas pu être capturée. Le code et le parcours
+      sont en place ; un message explicite remplace la carte tant que <code>MAPS_API_KEY</code> est vide.</li>
+  <li><strong>Composeur e-mail indisponible :</strong> aucun compte n’est configuré sur l’émulateur ; l’action
+      <code>ACTION_SENDTO</code> et la gestion « aucune application trouvée » restent implémentées.</li>
+</ul>
+
+<h2 class="pagebreak">13. Captures d’écran réelles</h2>
+<div class="shots">
+  <figure><img src="captures/10-liste-premier-lancement-v4.png" alt="Liste au premier lancement"><figcaption>10 — Liste au premier lancement (5 contacts triés).</figcaption></figure>
+  <figure><img src="captures/11-liste-apres-relance-v4.png" alt="Liste après relance"><figcaption>11 — Liste après relance, sans doublon.</figcaption></figure>
+  <figure><img src="captures/12-filtre-apostrophe-v4.png" alt="Filtre avec apostrophe"><figcaption>12 — Filtre « O'Neil ».</figcaption></figure>
+  <figure><img src="captures/13-validation-champs-v4.png" alt="Validation des champs"><figcaption>13 — Champs obligatoires invalides.</figcaption></figure>
+  <figure><img src="captures/14-creation-v4.png" alt="Création"><figcaption>14 — Contact créé et visible dans la liste.</figcaption></figure>
+  <figure><img src="captures/15-detail-modification-v4.png" alt="Fiche en modification"><figcaption>15 — Fiche chargée depuis SQLite.</figcaption></figure>
+  <figure><img src="captures/16-modification-enregistree-v4.png" alt="Modification enregistrée"><figcaption>16 — Modification enregistrée.</figcaption></figure>
+  <figure><img src="captures/17-confirmation-suppression-v4.png" alt="Confirmation de suppression"><figcaption>17 — AlertDialog de suppression.</figcaption></figure>
+  <figure><img src="captures/18-liste-apres-suppression-v4.png" alt="Liste après suppression"><figcaption>18 — Liste après suppression.</figcaption></figure>
+  <figure><img src="captures/19-parametres-v4.png" alt="Écran Paramètres"><figcaption>19 — Paramètres, valeurs par défaut.</figcaption></figure>
+  <figure><img src="captures/20-parametres-modifies-v4.png" alt="Paramètres modifiés"><figcaption>20 — Grande, Bleu, appel activé.</figcaption></figure>
+  <figure><img src="captures/21-liste-preferences-appliquees-v4.png" alt="Liste avec préférences appliquées"><figcaption>21 — Liste avec boutons Appeler et texte agrandi.</figcaption></figure>
+  <figure><img src="captures/22-composeur-depuis-liste-v4.png" alt="Composeur depuis la liste"><figcaption>22 — Composeur ouvert depuis la liste.</figcaption></figure>
+  <figure><img src="captures/23-appel-desactive-v4.png" alt="Appel désactivé"><figcaption>23 — Boutons Appeler masqués.</figcaption></figure>
+  <figure><img src="captures/24-parametres-rotation-v4.png" alt="Paramètres après rotation"><figcaption>24 — Paramètres après rotation.</figcaption></figure>
+  <figure><img src="captures/25-detail-rotation-v4.png" alt="Détail après rotation"><figcaption>25 — Saisie conservée après rotation.</figcaption></figure>
+  <figure><img src="captures/26-coordonnees-invalides-v4.png" alt="Coordonnées invalides"><figcaption>26 — Coordonnées hors limites refusées.</figcaption></figure>
+  <figure><img src="captures/27-carte-sans-gps-v4.png" alt="Carte sans GPS"><figcaption>27 — Message pour un contact sans GPS.</figcaption></figure>
+  <figure><img src="captures/28-carte-sans-cle-v4.png" alt="Carte sans clé API"><figcaption>28 — Coordonnées affichées, clé API absente.</figcaption></figure>
+  <figure><img src="captures/29-photo-enregistree-v4.png" alt="Photo enregistrée"><figcaption>29 — Photo enregistrée.</figcaption></figure>
+  <figure><img src="captures/30-photo-apres-relance-v4.png" alt="Photo après relance"><figcaption>30 — Photo conservée après relance.</figcaption></figure>
+</div>
+
+<h2>14. Conclusion</h2>
+<p>
+  La V4 conserve l’ensemble des fonctionnalités de la V3 et y ajoute une persistance SQLite complète, un CRUD
+  fonctionnel et trois préférences appliquées à chaud. Le respect de l’API native (helper, DAO, Cursor
+  paramétré), le confinement des accès disque sur <code>Dispatchers.IO</code> et la centralisation des préférences
+  rendent l’application lisible, testable et conforme à l’énoncé. Les tests automatisés et les parcours manuels
+  confirment la persistance après fermeture et relance, la robustesse de la validation et l’application
+  immédiate des réglages.
+</p>
+
+<h2 class="pagebreak">Annexe A — Réponses aux questions de compréhension</h2>
+<ol>
+  <li><strong>onCreate / onUpgrade :</strong> <code>onCreate()</code> est appelé par SQLiteOpenHelper uniquement
+      lorsque le fichier de base n’existe pas ; <code>onUpgrade()</code> est appelé quand
+      <code>DATABASE_VERSION</code> est supérieure à la version stockée. Si l’on modifie <code>onCreate()</code>
+      sans changer la version, rien ne se passe sur un appareil qui possède déjà la base : il faut désinstaller
+      l’application ou incrémenter la version et écrire la migration.</li>
+  <li><strong>Arguments <code>?</code> :</strong> ils séparent le code SQL des données et empêchent l’injection.
+      Avec une concaténation, une saisie comme <code>x' OR '1'='1</code> dans le nom change la condition
+      <code>WHERE</code> et peut renvoyer ou supprimer toutes les lignes. Avec <code>?</code>, cette chaîne reste
+      une simple valeur littérale.</li>
+  <li><strong>Retours du DAO :</strong> <code>insert()</code> renvoie le <code>_id</code> créé (ou -1),
+      <code>update()</code>/<code>delete()</code> renvoient un nombre de lignes. Le ViewModel teste ces valeurs,
+      affiche « Impossible d’enregistrer » en cas d’échec et republie la liste dans tous les cas.</li>
+  <li><strong>Thread principal :</strong> une requête disque peut bloquer le rendu pendant des dizaines de
+      millisecondes, provoquer des frames sautés et une ANR. Ici, <code>viewModelScope.launch(Dispatchers.IO)</code>
+      exécute le DAO, <code>postValue()</code> publie le résultat et <code>withContext(Dispatchers.Main)</code>
+      ramène le callback UI.</li>
+  <li><strong>Helper unique et applicationContext :</strong> un singleton évite plusieurs instances ouvrant la
+      même base et simplifie la gestion du cycle de vie. Le <code>applicationContext</code> vit aussi longtemps que
+      le processus : le helper ne retient pas une Activity détruite.</li>
+  <li><strong>SharedPreferences ou SQLite :</strong> SQLite pour les contacts car ce sont des objets structurés,
+      nombreux, triés, recherchés et modifiés individuellement avec un identifiant. SharedPreferences pour trois
+      réglages scalaires sans relation : lecture instantanée et API AndroidX Preference directe.</li>
+  <li><strong>Application immédiate :</strong> au retour de <code>ParametresFragment</code>,
+      <code>onResume()</code> de la liste relit <code>PreferencesManager.current()</code>, puis
+      <code>adapter.updatePreferences()</code> met à jour les lignes visibles avec
+      <code>notifyItemRangeChanged()</code>. Le détail applique la même lecture dans son <code>onResume()</code>.</li>
+  <li><strong>ACTION_DIAL / ACTION_CALL :</strong> <code>ACTION_DIAL</code> ouvre seulement le composeur prérempli,
+      sans permission et sans passer l’appel ; <code>ACTION_CALL</code> appelle directement et exige la permission
+      dangereuse <code>CALL_PHONE</code>. Le TP utilise <code>ACTION_DIAL</code>.</li>
+  <li><strong>Désinstallation / effacement des données :</strong> la base, les photos internes et les
+      SharedPreferences sont supprimés dans les deux cas ; au prochain lancement, <code>onCreate()</code> recrée la
+      table et réinsère les 5 contacts de démonstration avec les préférences par défaut.</li>
+</ol>
+
+<h2>Annexe B — Checklist de rendu</h2>
+<table>
+  <tr><th>Élément</th><th>État</th></tr>
+  <tr><td>Projet Android Studio complet, Kotlin + XML, configuration reproductible</td><td>OK</td></tr>
+  <tr><td>SQLite natif (pas de Room), schéma conforme, helper/DAO, requêtes paramétrées</td><td>OK</td></tr>
+  <tr><td>CRUD persistant + confirmation de suppression</td><td>OK</td></tr>
+  <tr><td>Trois préférences avec application immédiate</td><td>OK</td></tr>
+  <tr><td>Fonctionnalités V3 conservées (fragments, filtre, Maps, actions)</td><td>OK</td></tr>
+  <tr><td>Tests unitaires, lint et parcours émulateur</td><td>OK</td></tr>
+  <tr><td>Clé API absente du dépôt</td><td>OK (<code>local.properties</code> ignoré)</td></tr>
+  <tr><td>Capture carte avec marqueur</td><td>En attente d’une clé Google Maps valide</td></tr>
+  <tr><td>Capture du composeur e-mail</td><td>En attente d’un compte configuré sur l’émulateur</td></tr>
+  <tr><td>URL GitHub et identité dans le couvercle</td><td>À compléter par l’étudiant</td></tr>
+</table>
+
+</body>
+</html>

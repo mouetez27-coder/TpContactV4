@@ -1,24 +1,27 @@
 package com.example.tpcontacts.model
 
 /**
- * Modèle immutable d'un contact.
+ * Modèle d'un contact.
  *
- * L'identifiant [id] est stable : il est transmis entre les fragments à la place
- * de la position dans la liste, ce qui évite toute erreur d'indice après filtrage.
+ * [id] vaut 0 tant que le contact n'est pas enregistré : la valeur est alors
+ * attribuée par SQLite (_id) et devient l'identifiant stable utilisé partout
+ * (Bundle, ViewModel, adapter). La position d'une ligne n'est jamais utilisée.
  */
 data class Contact(
-    val id: String,
-    val nom: String,
-    val prenom: String,
-    val telephone: String,
-    val email: String,
-    val photoResId: Int = 0,
+    val id: Long = 0L,
+    val nom: String = "",
+    val prenom: String = "",
+    val telephone: String = "",
+    val email: String? = null,
     val photoUri: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null
 ) {
     val nomComplet: String
         get() = "$prenom $nom".trim()
+
+    val isNew: Boolean
+        get() = id == 0L
 
     fun hasValidCoordinates(): Boolean {
         val lat = latitude ?: return false

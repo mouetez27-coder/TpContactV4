@@ -9,7 +9,7 @@ import org.junit.Test
 class ContactTest {
 
     private fun contact(latitude: Double?, longitude: Double?) = Contact(
-        id = "1",
+        id = 1L,
         nom = "Dupont",
         prenom = "Claire",
         telephone = "0612345678",
@@ -21,6 +21,12 @@ class ContactTest {
     @Test
     fun nomCompletEstFormate() {
         assertEquals("Claire Dupont", contact(null, null).nomComplet)
+    }
+
+    @Test
+    fun unContactNonEnregistreAUnIdentifiantNul() {
+        assertTrue(Contact(nom = "Dupont").isNew)
+        assertFalse(contact(null, null).isNew)
     }
 
     @Test

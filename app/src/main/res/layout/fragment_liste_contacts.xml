@@ -41,5 +41,14 @@
             android:text="@string/aucun_contact"
             android:textSize="16sp"
             android:visibility="gone" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fabAjouter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="16dp"
+            android:contentDescription="@string/nouveau_contact"
+            android:src="@android:drawable/ic_input_add" />
     </FrameLayout>
 </LinearLayout>

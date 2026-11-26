@@ -1,0 +1,41 @@
+Vérification réelle de contacts.db (émulateur Medium_Phone, API 37)
+========================================================================
+
+-- Schéma de la table contacts --
+CREATE TABLE contacts (
+    _id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom TEXT NOT NULL,
+    prenom TEXT NOT NULL,
+    telephone TEXT NOT NULL,
+    email TEXT,
+    photo_uri TEXT,
+    latitude REAL,
+    longitude REAL
+);
+
+-- PRAGMA table_info(contacts) --
+cid | name | type | notnull | dflt_value | pk
+0 | _id | INTEGER | 0 | None | 1
+1 | nom | TEXT | 1 | None | 0
+2 | prenom | TEXT | 1 | None | 0
+3 | telephone | TEXT | 1 | None | 0
+4 | email | TEXT | 0 | None | 0
+5 | photo_uri | TEXT | 0 | None | 0
+6 | latitude | REAL | 0 | None | 0
+7 | longitude | REAL | 0 | None | 0
+
+-- Nombre de lignes --
+count(*) = 5
+
+-- Contenu trié comme l'interface --
+_id | nom | prenom | telephone | email | photo_uri | latitude | longitude
+3 | Bernard | Sophie | 0655667788 | sophie.bernard@example.com | NULL | NULL | NULL
+1 | Dupont | Claire | 0612345678 | claire.dupont@example.com | /data/user/0/com.example.tpcontacts/files/photos/contact_7411760044261299777.jpg | 48.8566 | 2.3522
+5 | L'Ariana | Paul | 0698765432 | NULL | NULL | NULL | NULL
+2 | Martin | Thomas | 0711223344 | thomas.martin@example.com | NULL | 45.764 | 4.8357
+4 | O'Neil | Nadia | +216 12 345 678 | nadia.oneil@example.com | NULL | 36.8065 | 10.1815
+
+-- Contrôles ciblés --
+contacts sans GPS (latitude IS NULL AND longitude IS NULL) = 2
+contacts avec photo (photo_uri IS NOT NULL) = 1
+Requête paramétrée search("O'Neil") = [(4, "O'Neil")]
