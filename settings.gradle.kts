@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TPContacts"
+rootProject.name = "TPContacts4"
 include(":app")
  
